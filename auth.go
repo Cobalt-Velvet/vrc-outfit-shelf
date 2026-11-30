@@ -4,11 +4,14 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
 )
+
+var loginIDPattern = regexp.MustCompile(`^[a-z0-9_]{3,16}$`)
 
 func (s *server) index(w http.ResponseWriter, req *http.Request) {
 	if err := s.tmpl.ExecuteTemplate(w, "index.html", nil); err != nil {
@@ -31,6 +34,11 @@ func (s *server) signup(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	if !loginIDPattern.MatchString(loginID) {
+		http.Error(w, "ユーザーIDは半角英小文字・数字・_ の3〜16文字で入力してください", http.StatusBadRequest)
+		return
+	}
+
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		slog.Error("hashing failed", "err", err)
@@ -43,7 +51,7 @@ func (s *server) signup(w http.ResponseWriter, req *http.Request) {
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			http.Error(w, "その名前は既に使われています", http.StatusConflict) //popup later
+			http.Error(w, "そのユーザーIDは既に使われています", http.StatusConflict) //popup later
 			return
 		}
 		slog.Error("insert failed", "err", err)

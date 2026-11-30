@@ -20,7 +20,7 @@
         <form method="post" action="/signup">
             <label>
                 ユーザーID
-                <input name="login_id" type="text" autocomplete="username" required>
+                <input name="login_id" type="text" autocomplete="username" required pattern="[a-z0-9_]{3,16}" maxlength="16" title="半角英小文字・数字・_ の3〜16文字">
             </label>
             <label>
                 パスワード

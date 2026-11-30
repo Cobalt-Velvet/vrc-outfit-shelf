@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -206,5 +207,22 @@ func TestSignoutNoCookie(t *testing.T) {
 	wantLocation := "/signin"
 	if rec.Result().Header.Get("Location") != wantLocation {
 		t.Errorf("location = %v, want %v", rec.Result().Header.Get("Location"), wantLocation)
+	}
+}
+
+func TestSignupInvalidLoginID(t *testing.T) {
+	invalidIDs := []string{"aaaaaaaaaaaaaaaaa", "ab", "AaAa", "1q2w3e4r!", "a a a a a", "-_-_-_", "ホゲホゲ", "아니요", "冰淇淋"}
+
+	srv := &server{}
+	for _, id := range invalidIDs {
+		req := httptest.NewRequest("POST", "/signup", strings.NewReader(url.Values{"login_id": {id}, "password": {"..."}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+
+		srv.signup(rec, req)
+		want := http.StatusBadRequest
+		if rec.Code != want {
+			t.Errorf("idNow = %q, status = %v, want %v", id, rec.Code, want)
+		}
 	}
 }
