@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -153,5 +154,46 @@ func TestUpdateAssetNotOwner(t *testing.T) {
 	}
 	if checkRow != "testAsset" {
 		t.Errorf("asset_name = %v, want %v", checkRow, "testAsset")
+	}
+}
+
+func TestCreateAssetInvalidCategory(t *testing.T) {
+
+	invalidCats := []string{"weapon", "Clothing", "clothing "}
+
+	srv := &server{}
+	for _, cat := range invalidCats {
+		req := httptest.NewRequest("POST", "/assets", strings.NewReader(url.Values{"asset_name": {"Kipfel broom"}, "creator": {"Anonymous Kipfel"}, "asset_category": {cat}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+		req = req.WithContext(ctx)
+
+		srv.createAsset(rec, req)
+		want := http.StatusBadRequest
+		if rec.Code != want {
+			t.Errorf("catNow = %q, status = %v, want %v", cat, rec.Code, want)
+		}
+	}
+}
+
+func TestUpdateAssetInvalidCategory(t *testing.T) {
+
+	invalidCats := []string{"weapon", "Clothing", "clothing "}
+
+	srv := &server{}
+	for _, cat := range invalidCats {
+		req := httptest.NewRequest("POST", "/assets/1/edit", strings.NewReader(url.Values{"asset_name": {"Kipfel broom"}, "creator": {"Anonymous Kipfel"}, "asset_category": {cat}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+		req = req.WithContext(ctx)
+		req.SetPathValue("id", "1")
+
+		srv.updateAsset(rec, req)
+		want := http.StatusBadRequest
+		if rec.Code != want {
+			t.Errorf("catNow = %q, status = %v, want %v", cat, rec.Code, want)
+		}
 	}
 }

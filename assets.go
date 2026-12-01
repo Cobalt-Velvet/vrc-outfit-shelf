@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -17,6 +18,9 @@ type Asset struct {
 	Memo     string
 	Category string
 }
+
+// keep in sync with the category ENUM in schema.sql
+var validCategories = []string{"clothing", "hair", "accessory", "prop", "texture", "tool", "animation", "other"}
 
 // Showing Users' assets on /assets
 func (s *server) listAssets(w http.ResponseWriter, req *http.Request) {
@@ -73,6 +77,11 @@ func (s *server) createAsset(w http.ResponseWriter, req *http.Request) {
 
 	if assetName == "" || creator == "" || category == "" {
 		http.Error(w, "アセット名・制作者・カテゴリは必須です", http.StatusBadRequest)
+		return
+	}
+
+	if !slices.Contains(validCategories, category) {
+		http.Error(w, "カテゴリの値が正しくありません", http.StatusBadRequest)
 		return
 	}
 
@@ -143,6 +152,11 @@ func (s *server) updateAsset(w http.ResponseWriter, req *http.Request) {
 
 	if assetName == "" || creator == "" || category == "" {
 		http.Error(w, "アセット名・制作者・カテゴリは必須です", http.StatusBadRequest)
+		return
+	}
+
+	if !slices.Contains(validCategories, category) {
+		http.Error(w, "カテゴリの値が正しくありません", http.StatusBadRequest)
 		return
 	}
 
