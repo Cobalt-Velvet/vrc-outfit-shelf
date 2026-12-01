@@ -226,3 +226,20 @@ func TestSignupInvalidLoginID(t *testing.T) {
 		}
 	}
 }
+
+func TestSignupPasswordTooLong(t *testing.T) {
+	invalidPasswords := []string{strings.Repeat("a", 73), strings.Repeat("あ", 25)}
+
+	srv := &server{}
+	for _, pw := range invalidPasswords {
+		req := httptest.NewRequest("POST", "/signup", strings.NewReader(url.Values{"login_id": {"teststring"}, "password": {pw}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+
+		srv.signup(rec, req)
+		want := http.StatusBadRequest
+		if rec.Code != want {
+			t.Errorf("passwordNowlen = %v, status = %v, want %v", len(pw), rec.Code, want)
+		}
+	}
+}

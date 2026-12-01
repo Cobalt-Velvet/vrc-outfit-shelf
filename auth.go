@@ -39,6 +39,11 @@ func (s *server) signup(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	if len(password) > 72 {
+		http.Error(w, "パスワードは半角72文字(全角24文字、72バイト)以内で入力してください", http.StatusBadRequest)
+		return
+	}
+
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		slog.Error("hashing failed", "err", err)
