@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -267,5 +268,94 @@ func TestLinkAssetDuplicate(t *testing.T) {
 	wantLocation = "/avatars/1"
 	if rec2.Result().Header.Get("Location") != wantLocation {
 		t.Errorf("location = %v, want %v", rec2.Result().Header.Get("Location"), wantLocation)
+	}
+}
+
+func TestCreateAvatarTooLong(t *testing.T) {
+	cases := []struct {
+		name  string
+		field string
+		value string
+	}{
+		{"name 101", "avatar_name", strings.Repeat("a", 101)},
+		{"name 101 ja", "avatar_name", strings.Repeat("あ", 101)},
+		{"creator 101", "creator", strings.Repeat("a", 101)},
+		{"url 2049", "shop_url", strings.Repeat("a", 2049)},
+		{"memo 1001", "memo", strings.Repeat("a", 1001)},
+	}
+
+	srv := &server{}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			form := url.Values{"avatar_name": {"Rainbow Kipfel"}, "creator": {"Anonymous Kipfel"}}
+			form.Set(c.field, c.value)
+			req := httptest.NewRequest("POST", "/avatars", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			rec := httptest.NewRecorder()
+			ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+			req = req.WithContext(ctx)
+
+			srv.createAvatar(rec, req)
+			want := http.StatusBadRequest
+			if rec.Code != want {
+				t.Errorf("status = %v, want %v", rec.Code, want)
+			}
+		})
+	}
+}
+
+func TestCreateAvatarMaxLength(t *testing.T) {
+	cases := []struct {
+		name  string
+		field string
+		value string
+	}{
+		{"name 100", "avatar_name", strings.Repeat("a", 100)},
+		{"name 100 ja", "avatar_name", strings.Repeat("あ", 100)},
+		{"creator 100", "creator", strings.Repeat("a", 100)},
+		{"url 2048", "shop_url", strings.Repeat("a", 2048)},
+		{"memo 1000", "memo", strings.Repeat("a", 1000)},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			srv := newTestServer(t)
+			_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1')`)
+			if err != nil {
+				t.Fatalf("INSERT users FAIL : %v", err)
+			}
+			form := url.Values{"avatar_name": {"Rainbow Kipfel"}, "creator": {"Anonymous Kipfel"}}
+			form.Set(c.field, c.value)
+			req := httptest.NewRequest("POST", "/avatars", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+			req = req.WithContext(ctx)
+			rec := httptest.NewRecorder()
+
+			srv.createAvatar(rec, req)
+			want := http.StatusSeeOther
+			if rec.Code != want {
+				t.Errorf("status = %v, want %v", rec.Code, want)
+			}
+
+			wantLocation := "/avatars"
+			if rec.Result().Header.Get("Location") != wantLocation {
+				t.Errorf("location = %v, want %v", rec.Result().Header.Get("Location"), wantLocation)
+			}
+
+			var count int
+			err = srv.pool.QueryRow(context.Background(), `
+	SELECT COUNT(*) FROM avatars`).Scan(&count)
+			wantCount := 1
+			if err != nil {
+				t.Fatalf("SELECT avatar FAIL : %v", err)
+			}
+
+			if count != wantCount {
+				t.Errorf("count = %v, want %v", count, wantCount)
+			}
+		})
 	}
 }

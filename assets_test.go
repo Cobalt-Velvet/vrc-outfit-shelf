@@ -197,3 +197,70 @@ func TestUpdateAssetInvalidCategory(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateAssetTooLong(t *testing.T) {
+	cases := []struct {
+		name  string
+		field string
+		value string
+	}{
+		{"name 101", "asset_name", strings.Repeat("a", 101)},
+		{"name 101 ja", "asset_name", strings.Repeat("あ", 101)},
+		{"creator 101", "creator", strings.Repeat("a", 101)},
+		{"url 2049", "shop_url", strings.Repeat("a", 2049)},
+		{"memo 1001", "memo", strings.Repeat("a", 1001)},
+	}
+
+	srv := &server{}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			form := url.Values{"asset_name": {"Kipfel Broom"}, "creator": {"Anonymous Kipfel"}, "asset_category": {"other"}}
+			form.Set(c.field, c.value)
+			req := httptest.NewRequest("POST", "/assets", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			rec := httptest.NewRecorder()
+			ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+			req = req.WithContext(ctx)
+
+			srv.createAsset(rec, req)
+			want := http.StatusBadRequest
+			if rec.Code != want {
+				t.Errorf("status = %v, want %v", rec.Code, want)
+			}
+		})
+	}
+}
+
+func TestUpdateAssetTooLong(t *testing.T) {
+	cases := []struct {
+		name  string
+		field string
+		value string
+	}{
+		{"name 101", "asset_name", strings.Repeat("a", 101)},
+		{"name 101 ja", "asset_name", strings.Repeat("あ", 101)},
+		{"creator 101", "creator", strings.Repeat("a", 101)},
+		{"url 2049", "shop_url", strings.Repeat("a", 2049)},
+		{"memo 1001", "memo", strings.Repeat("a", 1001)},
+	}
+
+	srv := &server{}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			form := url.Values{"asset_name": {"Kipfel Broom"}, "creator": {"Anonymous Kipfel"}, "asset_category": {"other"}}
+			form.Set(c.field, c.value)
+			req := httptest.NewRequest("POST", "/assets/1/edit", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			rec := httptest.NewRecorder()
+			ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+			req = req.WithContext(ctx)
+			req.SetPathValue("id", "1")
+
+			srv.updateAsset(rec, req)
+			want := http.StatusBadRequest
+			if rec.Code != want {
+				t.Errorf("status = %v, want %v", rec.Code, want)
+			}
+		})
+	}
+}

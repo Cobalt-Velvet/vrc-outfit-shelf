@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -21,6 +22,17 @@ type Asset struct {
 
 // keep in sync with the category ENUM in schema.sql
 var validCategories = []string{"clothing", "hair", "accessory", "prop", "texture", "tool", "animation", "other"}
+
+const (
+	maxNameLen    = 100
+	maxCreatorLen = 100
+	maxURLLen     = 2048
+	maxMemoLen    = 1000
+)
+
+func tooLong(s string, maxLen int) bool {
+	return utf8.RuneCountInString(s) > maxLen
+}
 
 // Showing Users' assets on /assets
 func (s *server) listAssets(w http.ResponseWriter, req *http.Request) {
@@ -77,6 +89,11 @@ func (s *server) createAsset(w http.ResponseWriter, req *http.Request) {
 
 	if assetName == "" || creator == "" || category == "" {
 		http.Error(w, "アセット名・制作者・カテゴリは必須です", http.StatusBadRequest)
+		return
+	}
+
+	if tooLong(assetName, maxNameLen) || tooLong(creator, maxCreatorLen) || tooLong(shopURL, maxURLLen) || tooLong(memo, maxMemoLen) {
+		http.Error(w, "アセット名・制作者は100文字、ショップURLは2048文字、メモは1000文字以内で入力してください", http.StatusBadRequest)
 		return
 	}
 
@@ -152,6 +169,11 @@ func (s *server) updateAsset(w http.ResponseWriter, req *http.Request) {
 
 	if assetName == "" || creator == "" || category == "" {
 		http.Error(w, "アセット名・制作者・カテゴリは必須です", http.StatusBadRequest)
+		return
+	}
+
+	if tooLong(assetName, maxNameLen) || tooLong(creator, maxCreatorLen) || tooLong(shopURL, maxURLLen) || tooLong(memo, maxMemoLen) {
+		http.Error(w, "アセット名・制作者は100文字、ショップURLは2048文字、メモは1000文字以内で入力してください", http.StatusBadRequest)
 		return
 	}
 

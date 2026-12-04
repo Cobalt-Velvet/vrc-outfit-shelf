@@ -79,6 +79,11 @@ func (s *server) createAvatar(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	if tooLong(avatarName, maxNameLen) || tooLong(creator, maxCreatorLen) || tooLong(shopURL, maxURLLen) || tooLong(memo, maxMemoLen) {
+		http.Error(w, "アバター名・制作者は100文字、ショップURLは2048文字、メモは1000文字以内で入力してください", http.StatusBadRequest)
+		return
+	}
+
 	_, err := s.pool.Exec(req.Context(),
 		`insert into avatars (user_id, avatar_name, creator, shop_url, memo)
 			values ($1, $2, $3, $4, $5)`, userID, avatarName, creator, shopURL, memo)
