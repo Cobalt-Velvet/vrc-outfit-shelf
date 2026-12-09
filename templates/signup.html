@@ -24,7 +24,7 @@
             </label>
             <label>
                 パスワード
-                <input name="password" type="password" autocomplete="new-password" required>
+                <input name="password" type="password" autocomplete="new-password" required minlength="15" maxlength="72" pattern="[\x20-\x7E]{15,72}" title="半角英数字・記号・スペースの15〜72文字">
             </label>
             <button type="submit">登録</button>
         </form>

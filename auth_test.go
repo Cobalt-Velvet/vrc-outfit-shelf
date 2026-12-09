@@ -21,7 +21,7 @@ func TestSignupEmpty(t *testing.T) {
 }
 func TestSignupEmptyName(t *testing.T) {
 	srv := &server{}
-	req := httptest.NewRequest("POST", "/signup", strings.NewReader("password=teststring"))
+	req := httptest.NewRequest("POST", "/signup", strings.NewReader("password=teststring12345"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
@@ -46,7 +46,7 @@ func TestSignupEmptyPassword(t *testing.T) {
 }
 func TestSignupSuccess(t *testing.T) {
 	srv := newTestServer(t)
-	req := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring"))
+	req := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring12345"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
@@ -64,10 +64,10 @@ func TestSignupSuccess(t *testing.T) {
 
 func TestSignupDuplicate(t *testing.T) {
 	srv := newTestServer(t)
-	req1 := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring"))
+	req1 := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring12345"))
 	req1.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec1 := httptest.NewRecorder()
-	req2 := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring"))
+	req2 := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring12345"))
 	req2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec2 := httptest.NewRecorder()
 
@@ -95,7 +95,7 @@ func TestSigninEmpty(t *testing.T) {
 }
 func TestSigninEmptyName(t *testing.T) {
 	srv := &server{}
-	req := httptest.NewRequest("POST", "/signin", strings.NewReader("password=teststring"))
+	req := httptest.NewRequest("POST", "/signin", strings.NewReader("password=teststring12345"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
@@ -120,10 +120,10 @@ func TestSigninEmptyPassword(t *testing.T) {
 }
 func TestSigninSuccess(t *testing.T) {
 	srv := newTestServer(t)
-	req1 := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring"))
+	req1 := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring12345"))
 	req1.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec1 := httptest.NewRecorder()
-	req2 := httptest.NewRequest("POST", "/signin", strings.NewReader("login_id=teststring&password=teststring"))
+	req2 := httptest.NewRequest("POST", "/signin", strings.NewReader("login_id=teststring&password=teststring12345"))
 	req2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec2 := httptest.NewRecorder()
 
@@ -162,7 +162,7 @@ func TestSigninSuccess(t *testing.T) {
 
 func TestSigninUnknownUser(t *testing.T) {
 	srv := newTestServer(t)
-	req := httptest.NewRequest("POST", "/signin", strings.NewReader("login_id=teststring&password=teststring"))
+	req := httptest.NewRequest("POST", "/signin", strings.NewReader("login_id=teststring&password=teststring12345"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
@@ -175,7 +175,7 @@ func TestSigninUnknownUser(t *testing.T) {
 
 func TestSigninWrongPassword(t *testing.T) {
 	srv := newTestServer(t)
-	req1 := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring"))
+	req1 := httptest.NewRequest("POST", "/signup", strings.NewReader("login_id=teststring&password=teststring12345"))
 	req1.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec1 := httptest.NewRecorder()
 	req2 := httptest.NewRequest("POST", "/signin", strings.NewReader("login_id=teststring&password=testwrongstring"))
@@ -227,8 +227,8 @@ func TestSignupInvalidLoginID(t *testing.T) {
 	}
 }
 
-func TestSignupPasswordTooLong(t *testing.T) {
-	invalidPasswords := []string{strings.Repeat("a", 73), strings.Repeat("あ", 25)}
+func TestSignupInvalidPassword(t *testing.T) {
+	invalidPasswords := []string{strings.Repeat("a", 14), strings.Repeat("a", 73), strings.Repeat("あ", 15), strings.Repeat("a", 14) + "\t"}
 
 	srv := &server{}
 	for _, pw := range invalidPasswords {

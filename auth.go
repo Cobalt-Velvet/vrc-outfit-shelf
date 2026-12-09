@@ -12,6 +12,7 @@ import (
 )
 
 var loginIDPattern = regexp.MustCompile(`^[a-z0-9_]{3,16}$`)
+var passwordPattern = regexp.MustCompile(`^[\x20-\x7E]{15,72}$`)
 
 func (s *server) index(w http.ResponseWriter, req *http.Request) {
 	if err := s.tmpl.ExecuteTemplate(w, "index.html", nil); err != nil {
@@ -39,8 +40,8 @@ func (s *server) signup(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if len(password) > 72 {
-		http.Error(w, "パスワードは半角72文字(全角24文字、72バイト)以内で入力してください", http.StatusBadRequest)
+	if !passwordPattern.MatchString(password) {
+		http.Error(w, "パスワードは半角英数字・記号・スペースの15〜72文字で入力してください", http.StatusBadRequest)
 		return
 	}
 
