@@ -103,3 +103,12 @@ func (s *server) deleteSession(w http.ResponseWriter, req *http.Request) error {
 	})
 	return nil
 }
+
+func limitBody(next http.Handler) http.Handler {
+	const maxBodyBytes = 64 << 10
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		req.Body = http.MaxBytesReader(w, req.Body, maxBodyBytes)
+
+		next.ServeHTTP(w, req)
+	})
+}

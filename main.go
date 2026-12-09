@@ -53,7 +53,7 @@ func main() {
 		port = "8080"
 	}
 
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
+	if err := http.ListenAndServe(":"+port, limitBody(mux)); err != nil {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
