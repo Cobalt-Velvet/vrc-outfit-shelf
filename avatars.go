@@ -270,3 +270,43 @@ func (s *server) linkAsset(w http.ResponseWriter, req *http.Request) {
 
 	http.Redirect(w, req, "/avatars/"+strconv.Itoa(targetAvatarID), http.StatusSeeOther)
 }
+
+func (s *server) unlinkAsset(w http.ResponseWriter, req *http.Request) {
+	userID, ok := userIDFromContext(req.Context())
+	if !ok {
+		slog.Error("user ID not found in context")
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	targetAvatarIDTemp := req.PathValue("id")
+	targetAvatarID, err := strconv.Atoi(targetAvatarIDTemp)
+	if err != nil {
+		http.NotFound(w, req)
+		return
+	}
+
+	targetAssetIDTemp := req.PathValue("assetID")
+	targetAssetID, err := strconv.Atoi(targetAssetIDTemp)
+	if err != nil {
+		http.NotFound(w, req)
+		return
+	}
+
+	result, err := s.pool.Exec(req.Context(),
+		`DELETE FROM compatibility WHERE avatar_id = $1 AND asset_id = $2
+		AND EXISTS (SELECT 1 FROM avatars WHERE avatar_id = $1 AND user_id = $3)
+		AND EXISTS (SELECT 1 FROM assets WHERE asset_id = $2 AND user_id = $3)`, targetAvatarID, targetAssetID, userID)
+	if err != nil {
+		slog.Error("delete failed", "err", err, "user_id", userID, "asset_id", targetAssetID, "avatar_id", targetAvatarID)
+		http.Error(w, "db DELETE fail", http.StatusInternalServerError)
+		return
+	}
+
+	countDel := result.RowsAffected()
+	if countDel == 0 {
+		http.NotFound(w, req)
+		return
+	}
+	http.Redirect(w, req, "/avatars/"+strconv.Itoa(targetAvatarID), http.StatusSeeOther)
+}

@@ -37,7 +37,12 @@
 
         <ul>
             {{range .Assets}}
-                <li>{{.Name}}</li>
+                <li>
+                    {{.Name}}
+                    <form method="post" action="/avatars/{{$.Avatar.ID}}/assets/{{.ID}}/delete">
+                        <button type="submit">解除</button>
+                    </form>
+                </li>
             {{else}}
                 <li>まだ対応付けられたアセットはありません。</li>
             {{end}}
