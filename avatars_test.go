@@ -359,3 +359,103 @@ func TestCreateAvatarMaxLength(t *testing.T) {
 		})
 	}
 }
+
+func TestDeleteAvatarNotOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1'), ('testUser2', 'hoge')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO AVATARS (user_id, avatar_name, creator) 
+	VALUES (1, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("POST", "/avatars/1/delete", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 2)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.deleteAvatar(rec, req)
+	want := http.StatusNotFound
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	countRow := 0
+	err = srv.pool.QueryRow(context.Background(), `SELECT count(*) FROM avatars WHERE avatar_id = 1`).Scan(&countRow)
+	if err != nil {
+		t.Fatalf("SCAN avatar FAIL : %v", err)
+	}
+	if countRow != 1 {
+		t.Errorf("count = %v, want %v", countRow, 1)
+	}
+
+}
+
+func TestDeleteAvatarOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1'), ('testUser2', 'hoge')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO AVATARS (user_id, avatar_name, creator) 
+	VALUES (1, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO ASSETS (user_id, asset_name, creator, asset_category)
+	VALUES (1, 'testAsset', 'Anonymous Kipfel', 'other')`)
+	if err != nil {
+		t.Fatalf("INSERT asset FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO compatibility (avatar_id, asset_id) VALUES (1, 1)`)
+	if err != nil {
+		t.Fatalf("INSERT compatibility FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("POST", "/avatars/1/delete", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.deleteAvatar(rec, req)
+	want := http.StatusSeeOther
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	countRow := 0
+	compatibilityCount := 0
+	assetCount := 1
+	err = srv.pool.QueryRow(context.Background(), `SELECT count(*) FROM avatars WHERE avatar_id = 1`).Scan(&countRow)
+	if err != nil {
+		t.Fatalf("SCAN avatar FAIL : %v", err)
+	}
+	if countRow != 0 {
+		t.Errorf("count = %v, want %v", countRow, 0)
+	}
+	err = srv.pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM compatibility`).Scan(&compatibilityCount)
+	if err != nil {
+		t.Fatalf("SCAN compatibility FAIL : %v", err)
+	}
+	if compatibilityCount != 0 {
+		t.Errorf("compatibility count = %v, want %v", compatibilityCount, 0)
+	}
+	err = srv.pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM assets`).Scan(&assetCount)
+	if err != nil {
+		t.Fatalf("SCAN asset FAIL : %v", err)
+	}
+	if assetCount != 1 {
+		t.Errorf("asset count = %v, want %v", assetCount, 1)
+	}
+}

@@ -192,6 +192,37 @@ func (s *server) showAvatar(w http.ResponseWriter, req *http.Request) {
 	}
 }
 
+func (s *server) deleteAvatar(w http.ResponseWriter, req *http.Request) {
+	userID, ok := userIDFromContext(req.Context())
+	if !ok {
+		slog.Error("user ID not found in context")
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	targetAvatarIDTemp := req.PathValue("id")
+	targetAvatarID, err := strconv.Atoi(targetAvatarIDTemp)
+	if err != nil {
+		http.NotFound(w, req)
+		return
+	}
+
+	result, err := s.pool.Exec(req.Context(),
+		`DELETE FROM avatars WHERE avatar_id = $1 AND user_id = $2`, targetAvatarID, userID)
+	if err != nil {
+		slog.Error("delete failed", "err", err, "user_id", userID, "avatar_id", targetAvatarID)
+		http.Error(w, "db DELETE fail", http.StatusInternalServerError)
+		return
+	}
+
+	countDel := result.RowsAffected()
+	if countDel == 0 {
+		http.NotFound(w, req)
+		return
+	}
+	http.Redirect(w, req, "/avatars", http.StatusSeeOther)
+}
+
 func (s *server) linkAsset(w http.ResponseWriter, req *http.Request) {
 	userID, ok := userIDFromContext(req.Context())
 	if !ok {

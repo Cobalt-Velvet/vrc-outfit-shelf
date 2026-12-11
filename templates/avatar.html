@@ -60,6 +60,13 @@
         {{else}}
             <p>先に<a href="/assets">アセット一覧</a>からアセットを登録してください。</p>
         {{end}}
+                <h2>アバターを削除</h2>
+
+        <p>削除すると、このアバターと対応付けたアセットの記録も消えます。アセット自体は残ります。</p>
+
+        <form method="post" action="/avatars/{{.Avatar.ID}}/delete">
+            <button type="submit">このアバターを削除</button>
+        </form>
     </main>
 </body>
 </html>
