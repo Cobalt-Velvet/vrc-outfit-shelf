@@ -223,6 +223,58 @@ func (s *server) deleteAvatar(w http.ResponseWriter, req *http.Request) {
 	http.Redirect(w, req, "/avatars", http.StatusSeeOther)
 }
 
+func (s *server) updateAvatar(w http.ResponseWriter, req *http.Request) {
+	userID, ok := userIDFromContext(req.Context())
+	if !ok {
+		slog.Error("user ID not found in context")
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	targetAvatarIDTemp := req.PathValue("id")
+	targetAvatarID, err := strconv.Atoi(targetAvatarIDTemp)
+	if err != nil {
+		http.NotFound(w, req)
+		return
+	}
+
+	avatarName := req.FormValue("avatar_name")
+	creator := req.FormValue("creator")
+	shopURL := req.FormValue("shop_url")
+	memo := req.FormValue("memo")
+
+	if avatarName == "" || creator == "" {
+		http.Error(w, "アバター名・制作者は必須です", http.StatusBadRequest)
+		return
+	}
+
+	if tooLong(avatarName, maxNameLen) || tooLong(creator, maxCreatorLen) || tooLong(shopURL, maxURLLen) || tooLong(memo, maxMemoLen) {
+		http.Error(w, "アバター名・制作者は100文字、ショップURLは2048文字、メモは1000文字以内で入力してください", http.StatusBadRequest)
+		return
+	}
+
+	result, err := s.pool.Exec(req.Context(),
+		`UPDATE AVATARS SET 
+		avatar_name = $1, 
+		creator = $2, 
+		shop_url = $3,
+		memo = $4
+		WHERE avatar_id = $5 AND user_id = $6`,
+		avatarName, creator, shopURL, memo, targetAvatarID, userID)
+	if err != nil {
+		slog.Error("update failed", "err", err, "user_id", userID, "avatar_id", targetAvatarID)
+		http.Error(w, "db UPDATE fail", http.StatusInternalServerError)
+		return
+	}
+
+	countUpdate := result.RowsAffected()
+	if countUpdate == 0 {
+		http.NotFound(w, req)
+		return
+	}
+	http.Redirect(w, req, "/avatars/"+strconv.Itoa(targetAvatarID), http.StatusSeeOther)
+}
+
 func (s *server) linkAsset(w http.ResponseWriter, req *http.Request) {
 	userID, ok := userIDFromContext(req.Context())
 	if !ok {
@@ -309,4 +361,46 @@ func (s *server) unlinkAsset(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	http.Redirect(w, req, "/avatars/"+strconv.Itoa(targetAvatarID), http.StatusSeeOther)
+}
+
+func (s *server) editAvatarForm(w http.ResponseWriter, req *http.Request) {
+	userID, ok := userIDFromContext(req.Context())
+	if !ok {
+		slog.Error("user ID not found in context")
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	targetAvatarIDTemp := req.PathValue("id")
+	targetAvatarID, err := strconv.Atoi(targetAvatarIDTemp)
+	if err != nil {
+		http.NotFound(w, req)
+		return
+	}
+
+	var avatar Avatar
+	err = s.pool.QueryRow(req.Context(),
+		`select avatar_name, 
+				creator, 
+				COALESCE(shop_url, ''),
+				COALESCE(memo, '')
+				from AVATARS
+		WHERE avatar_id = $1 AND user_id = $2`,
+		targetAvatarID, userID).Scan(
+		&avatar.Name, &avatar.Creator, &avatar.ShopURL, &avatar.Memo)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "自分が所有しているAvatarではないか、存在しないAvatarです。", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		slog.Error("select failed", "err", err, "user_id", userID, "avatar_id", targetAvatarID)
+		http.Error(w, "db Select fail", http.StatusInternalServerError)
+		return
+	}
+
+	avatar.ID = targetAvatarID
+	if err := s.tmpl.ExecuteTemplate(w, "avatar_edit.html", avatar); err != nil {
+		slog.Error("template execution failed", "err", err, "user_id", userID, "avatar_id", targetAvatarID)
+	}
 }

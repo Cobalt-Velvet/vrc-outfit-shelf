@@ -87,7 +87,7 @@ func TestUpdateAssetOwner(t *testing.T) {
 	srv := newTestServer(t)
 	_, err := srv.pool.Exec(context.Background(), `
 	INSERT INTO USERS (login_id, password_hash) 
-	VALUES ('testUser1', 'hoge1'), ('testUser2', 'hoge')`)
+	VALUES ('testUser1', 'hoge1')`)
 	if err != nil {
 		t.Fatalf("INSERT users FAIL : %v", err)
 	}

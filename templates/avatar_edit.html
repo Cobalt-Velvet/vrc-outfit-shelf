@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>アバター編集 | VRC Outfit Shelf</title>
+    <link rel="stylesheet" href="/static/water.min.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/avatars">アバター</a>
+            <a href="/assets">アセット</a>
+            <form method="post" action="/signout">
+                <button type="submit">ログアウト</button>
+            </form>
+        </nav>
+    </header>
+
+    <main>
+        <h1>アバター編集</h1>
+
+        <form method="post" action="/avatars/{{.ID}}/edit">
+            <label>アバター名 <input name="avatar_name" value="{{.Name}}" required></label>
+            <label>制作者 <input name="creator" value="{{.Creator}}" required></label>
+            <label>ショップURL <input name="shop_url" value="{{.ShopURL}}"></label>
+            <label>メモ <input name="memo" value="{{.Memo}}"></label>
+            <button type="submit">保存</button>
+        </form>
+
+        <p><a href="/avatars/{{.ID}}">アバター詳細に戻る</a></p>
+    </main>
+</body>
+</html>

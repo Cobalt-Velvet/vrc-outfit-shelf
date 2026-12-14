@@ -243,7 +243,7 @@ func (s *server) editAssetForm(w http.ResponseWriter, req *http.Request) {
 	}
 
 	asset.ID = targetAssetID
-	if err := s.tmpl.ExecuteTemplate(w, "edit.html", asset); err != nil {
+	if err := s.tmpl.ExecuteTemplate(w, "asset_edit.html", asset); err != nil {
 		slog.Error("template execution failed", "err", err, "user_id", userID, "asset_id", targetAssetID)
 	}
 }

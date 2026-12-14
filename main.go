@@ -42,6 +42,8 @@ func main() {
 	mux.Handle("POST /avatars/{id}/assets", srv.requireLogin(http.HandlerFunc(srv.linkAsset)))
 	mux.Handle("POST /avatars/{id}/delete", srv.requireLogin(http.HandlerFunc(srv.deleteAvatar)))
 	mux.Handle("POST /avatars/{id}/assets/{assetID}/delete", srv.requireLogin(http.HandlerFunc(srv.unlinkAsset)))
+	mux.Handle("GET /avatars/{id}/edit", srv.requireLogin(http.HandlerFunc(srv.editAvatarForm)))
+	mux.Handle("POST /avatars/{id}/edit", srv.requireLogin(http.HandlerFunc(srv.updateAvatar)))
 	mux.HandleFunc("GET /{$}", srv.index)
 	mux.HandleFunc("GET /signup", srv.signupForm)
 	mux.HandleFunc("POST /signup", srv.signup)

@@ -667,3 +667,116 @@ func TestUnlinkAssetNotOwnerAsset(t *testing.T) {
 		t.Errorf("comp row = %v, want %v", checkRow, 1)
 	}
 }
+
+func TestUpdateAvatarOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO avatars (user_id, avatar_name, creator) 
+	VALUES (1, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("POST", "/avatars/1/edit", strings.NewReader("avatar_name=NewKipfel&creator=Anonymous"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.updateAvatar(rec, req)
+	want := http.StatusSeeOther
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	checkRow := ""
+	err = srv.pool.QueryRow(context.Background(), `SELECT avatar_name FROM avatars WHERE avatar_id = 1`).Scan(&checkRow)
+	if err != nil {
+		t.Fatalf("SCAN avatar FAIL : %v", err)
+	}
+	if checkRow != "NewKipfel" {
+		t.Errorf("avatar_name = %v, want %v", checkRow, "NewKipfel")
+	}
+
+	wantLocation := "/avatars/1"
+	if rec.Result().Header.Get("Location") != wantLocation {
+		t.Errorf("location = %v, want %v", rec.Result().Header.Get("Location"), wantLocation)
+	}
+}
+
+func TestUpdateAvatarNotOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1'), ('testUser2', 'hoge')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO avatars (user_id, avatar_name, creator) 
+	VALUES (1, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("POST", "/avatars/1/edit", strings.NewReader("avatar_name=NewKipfel&creator=Anonymous"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 2)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.updateAvatar(rec, req)
+	want := http.StatusNotFound
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	checkRow := ""
+	err = srv.pool.QueryRow(context.Background(), `SELECT avatar_name FROM avatars WHERE avatar_id = 1`).Scan(&checkRow)
+	if err != nil {
+		t.Fatalf("SCAN avatar FAIL : %v", err)
+	}
+	if checkRow != "testAvatar" {
+		t.Errorf("avatar_name = %v, want %v", checkRow, "testAvatar")
+	}
+}
+
+func TestUpdateAvatarTooLong(t *testing.T) {
+	cases := []struct {
+		name  string
+		field string
+		value string
+	}{
+		{"name 101", "avatar_name", strings.Repeat("a", 101)},
+		{"name 101 ja", "avatar_name", strings.Repeat("あ", 101)},
+		{"creator 101", "creator", strings.Repeat("a", 101)},
+		{"url 2049", "shop_url", strings.Repeat("a", 2049)},
+		{"memo 1001", "memo", strings.Repeat("a", 1001)},
+	}
+
+	srv := &server{}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			form := url.Values{"avatar_name": {"Rainbow Kipfel"}, "creator": {"Anonymous Kipfel"}}
+			form.Set(c.field, c.value)
+			req := httptest.NewRequest("POST", "/avatars/1/edit", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			rec := httptest.NewRecorder()
+			ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+			req = req.WithContext(ctx)
+			req.SetPathValue("id", "1")
+
+			srv.updateAvatar(rec, req)
+			want := http.StatusBadRequest
+			if rec.Code != want {
+				t.Errorf("status = %v, want %v", rec.Code, want)
+			}
+		})
+	}
+}
