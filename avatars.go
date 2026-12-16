@@ -161,7 +161,13 @@ func (s *server) showAvatar(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	rows, err = s.pool.Query(req.Context(), "select asset_name, asset_id from assets where user_id = $1", userID)
+	rows, err = s.pool.Query(req.Context(), `
+	select asset_name, asset_id from assets where user_id = $1
+	AND NOT EXISTS (
+		SELECT 1 FROM compatibility
+		WHERE assets.asset_id = compatibility.asset_id
+		AND compatibility.avatar_id = $2
+	)`, userID, targetAvatarID)
 	if err != nil {
 		slog.Error("query failed", "err", err, "user_id", userID, "avatar_id", targetAvatarID)
 		http.Error(w, "Query fail", http.StatusInternalServerError)

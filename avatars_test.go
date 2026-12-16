@@ -908,3 +908,54 @@ func TestShowAvatarNotOwner(t *testing.T) {
 		t.Errorf("body contains %q", "testAvatar")
 	}
 }
+
+func TestShowAvatarExcludesLinkedAssets(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO AVATARS (user_id, avatar_name, creator) 
+	VALUES (1, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO ASSETS (user_id, asset_name, creator, asset_category) 
+	VALUES (1, 'testAsset1', 'Anonymous Kipfel', 'other'), (1, 'testAsset2', 'Anonymous Kipfel', 'other')`)
+	if err != nil {
+		t.Fatalf("INSERT asset FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO compatibility (avatar_id, asset_id) VALUES (1, 1)`)
+	if err != nil {
+		t.Fatalf("INSERT compatibility FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("GET", "/avatars/1", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.showAvatar(rec, req)
+	want := http.StatusOK
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "testAvatar") {
+		t.Errorf("body does not contain %q", "testAvatar")
+	}
+
+	if !strings.Contains(body, `<option value="2">`) {
+		t.Errorf("body does not contain %q", `<option value="2">`)
+	}
+
+	if strings.Contains(body, `<option value="1">`) {
+		t.Errorf("body contains %q", `<option value="1">`)
+	}
+}

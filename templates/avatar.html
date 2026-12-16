@@ -64,6 +64,8 @@
                 </label>
                 <button type="submit">追加</button>
             </form>
+        {{else if .Assets}}
+            <p>登録したアセットはすべて対応付け済みです。新しいアセットは<a href="/assets">アセット一覧</a>から登録できます。</p>
         {{else}}
             <p>先に<a href="/assets">アセット一覧</a>からアセットを登録してください。</p>
         {{end}}
