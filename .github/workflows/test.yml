@@ -12,7 +12,7 @@ jobs:
           POSTGRES_USER: seolhui
           POSTGRES_DB: testdb
         options: >-
-          --health-cmd "pg_isready -U seolhui"
+          --health-cmd "pg_isready -U seolhui -d testdb"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5

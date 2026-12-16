@@ -264,3 +264,67 @@ func TestUpdateAssetTooLong(t *testing.T) {
 		})
 	}
 }
+
+func TestEditAssetFormOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO ASSETS (user_id, asset_name, creator, asset_category) 
+	VALUES (1, 'testAsset', 'Anonymous Kipfel', 'other')`)
+	if err != nil {
+		t.Fatalf("INSERT asset FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("GET", "/assets/1/edit", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.editAssetForm(rec, req)
+	want := http.StatusOK
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "testAsset") {
+		t.Errorf("body does not contain %q", "testAsset")
+	}
+}
+
+func TestEditAssetFormNotOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1'), ('testUser2', 'hoge2')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO ASSETS (user_id, asset_name, creator, asset_category) 
+	VALUES (2, 'testAsset', 'Anonymous Kipfel', 'other')`)
+	if err != nil {
+		t.Fatalf("INSERT asset FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("GET", "/assets/1/edit", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.editAssetForm(rec, req)
+	want := http.StatusNotFound
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "testAsset") {
+		t.Errorf("body contains %q", "testAsset")
+	}
+}

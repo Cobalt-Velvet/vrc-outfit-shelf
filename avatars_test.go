@@ -780,3 +780,131 @@ func TestUpdateAvatarTooLong(t *testing.T) {
 		})
 	}
 }
+
+func TestEditAvatarFormOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO AVATARS (user_id, avatar_name, creator) 
+	VALUES (1, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("GET", "/avatars/1/edit", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.editAvatarForm(rec, req)
+	want := http.StatusOK
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "testAvatar") {
+		t.Errorf("body does not contain %q", "testAvatar")
+	}
+}
+
+func TestEditAvatarFormNotOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1'), ('testUser2', 'hoge2')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO AVATARS (user_id, avatar_name, creator) 
+	VALUES (2, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("GET", "/avatars/1/edit", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.editAvatarForm(rec, req)
+	want := http.StatusNotFound
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "testAvatar") {
+		t.Errorf("body contains %q", "testAvatar")
+	}
+}
+
+func TestShowAvatarOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO AVATARS (user_id, avatar_name, creator) 
+	VALUES (1, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("GET", "/avatars/1", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.showAvatar(rec, req)
+	want := http.StatusOK
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "testAvatar") {
+		t.Errorf("body does not contain %q", "testAvatar")
+	}
+}
+
+func TestShowAvatarNotOwner(t *testing.T) {
+	srv := newTestServer(t)
+	_, err := srv.pool.Exec(context.Background(), `
+	INSERT INTO USERS (login_id, password_hash) 
+	VALUES ('testUser1', 'hoge1'), ('testUser2', 'hoge2')`)
+	if err != nil {
+		t.Fatalf("INSERT users FAIL : %v", err)
+	}
+	_, err = srv.pool.Exec(context.Background(), `
+	INSERT INTO AVATARS (user_id, avatar_name, creator) 
+	VALUES (2, 'testAvatar', 'Anonymous Kipfel')`)
+	if err != nil {
+		t.Fatalf("INSERT avatar FAIL : %v", err)
+	}
+
+	req := httptest.NewRequest("GET", "/avatars/1", nil)
+	req.SetPathValue("id", "1")
+	ctx := context.WithValue(req.Context(), userIDKey{}, 1)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	srv.showAvatar(rec, req)
+	want := http.StatusNotFound
+	if rec.Code != want {
+		t.Errorf("status = %v, want %v", rec.Code, want)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "testAvatar") {
+		t.Errorf("body contains %q", "testAvatar")
+	}
+}

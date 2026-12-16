@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"html/template"
 	"os"
 	"testing"
 
@@ -25,5 +26,10 @@ func newTestServer(t *testing.T) *server {
 		t.Fatalf("Can not TRUNCATE TestDB : %v", err)
 	}
 
-	return &server{pool: pool}
+	tmpl, err := template.ParseGlob("templates/*.html")
+	if err != nil {
+		t.Fatalf("Can not parse templates : %v", err)
+	}
+
+	return &server{pool: pool, tmpl: tmpl}
 }
